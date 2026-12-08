@@ -49,12 +49,12 @@
       },
       "versions": [
         {
-          "version": "0.7.2",
-          "publishTimestamp": 1792382362,
+          "version": "0.7.4",
+          "publishTimestamp": 1796694344,
           "source": {
             "type": "git",
             "url": "https://github.com/QianLuo-Ly/dsh-weather",
-            "commit": "8de5b3e096cd74d84eed889ac3e751cfddcb73ee"
+            "commit": "d32ac1c015dd5f3e46f544944af27993971e5529"
           },
           "engines": {
             "dsh": ">=0.1.7-rc.2 <0.3.0-0"
