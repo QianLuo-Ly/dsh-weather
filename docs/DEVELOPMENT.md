@@ -57,6 +57,30 @@ chip 还在、点击也生效，但详情/toast 完全看不见——就是「�
 （`PLATFORM_MODULES`），不需要额外 inject 边。回归验证可在 `harness/popover.html` 上给 `#root`
 套一个 `overflow: clip` 容器，弹层应仍可见、可点。
 
+### 包元信息（插件列表里的名称与图标，0.2.2+）
+
+列表里的标题/描述不是取 `package.json` 的 `name`，而是宿主 `readPluginMeta` 读的包内资源
+（`@deepseek-ai/dsh-app-boot`）：
+
+- **名称/描述**：`locale/<lang>.json` 的 `meta.title` / `meta.description`。`locale/en.json`
+  必须存在，宿主会扫描同目录下所有 `<lang>.json`（`zh-CN.json` → 键 `zh-cn`，客户端
+  `resolveText` 按当前语言取值、回退 `en`）。缺省时回退 `package.json` 的 `name`——
+  带 scope，列表里就显示成 `@qianluo-ly/dsh-weather`。
+- **图标**：`package.json` 的 `icon` 指向包内相对路径（SVG/PNG/JPEG/WebP，≤256 KiB），
+  宿主读成 data URI。市场索引的 icon 由 `scripts/build-market-index.mjs` 从被描述 commit 的
+  同一文件生成。
+- 这两个子路径必须能从包外解析：`exports` 加 `"./locale/*": "./locale/*"`，`files` 里带上
+  `locale` 与 `assets/icon.svg`，否则装进 profile 后读不到（缺资源会被静默跳过）。
+
+> **桌面端跑的是 `desktop` profile，不是 `web`**（由 Electron 应用独占管理，`dsh --profile desktop --dump-config`
+> 会直接拒绝）。给桌面端装本地插件要写 `--profile desktop`，命令改的是 `web` 时应用里永远看不到新版本；
+> 装完必须重启应用——客户端 bundle 只在启动时注册。
+
+> 本地 `file:` 依赖在 pnpm 11 下会被判成「有构建脚本」：profile 的 `pnpm-workspace.yaml` 的
+> `allowBuilds` 要给具体 spec 加一行（如 `'@qianluo-ly/dsh-weather@file:D:/2_MyProject/dsh-weather': true`）。
+> 否则 `dsh plugin add` 以 `ERR_PNPM_IGNORED_BUILDS` 退出 1：依赖其实装上了，但
+> `dsh.profile.bundles` 不会补回这一行，插件重启后不加载——报错后要检查那个数组。
+
 实测方法（临时 profile，不碰用户 profile；`DSH_HOME` 指到工作区便于沙箱写入）：
 
 ```sh

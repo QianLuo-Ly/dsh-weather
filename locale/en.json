@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Weather Bar",
+    "description": "Weather chip in the session header: current conditions, a live clock, forecasts with day detail, saved cities, and a daily briefing. Open-Meteo data, no API key."
+  }
+}

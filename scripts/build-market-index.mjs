@@ -61,12 +61,13 @@ const dshRange = (committed.engines ?? {}).dsh
 const repository = canonicalRepo(committed.repository?.url ?? pkg.repository?.url ?? `https://github.com/QianLuo-Ly/${pkg.name}`)
 
 // Inline SVG icon keeps the index self-contained (the validator allows data: URLs
-// up to 32 KiB decoded). A sun behind a cloud, drawn in the plugin's own colours.
+// up to 32 KiB decoded). Read the file the described commit's package.json `icon`
+// points at, so the market listing and the installed plugin cannot drift.
+// SVG only: a binary icon would have to be read as a blob from the commit.
+const iconPath = (committed.icon ?? 'assets/icon.svg').replace(/^\.\//, '')
 const icon = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
-  + '<circle cx="18" cy="17" r="7" fill="#F5B942"/>'
-  + '<path d="M13 33a7 7 0 0 1 .6-13.96A9 9 0 0 1 31.4 20.5 6.5 6.5 0 0 1 31 33z" fill="#8FBBE8"/>'
-  + '</svg>',
+  git(['show', `${commit}:${iconPath}`]),
+  'utf8',
 ).toString('base64')
 
 const index = {
