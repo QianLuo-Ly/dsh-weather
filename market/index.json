@@ -31,7 +31,7 @@
         "en": "Weather chip in the session header: current conditions, live clock, forecasts with day detail, saved cities, and a daily briefing. Open-Meteo data, no API key.",
         "zh": "会话顶栏的天气 chip：实时天气、实时时钟、含逐日详情的预报、多城市收藏与每日简报。数据来自 Open-Meteo，无需 API key。"
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PGNpcmNsZSBjeD0iMTgiIGN5PSIxNyIgcj0iNyIgZmlsbD0iI0Y1Qjk0MiIvPjxwYXRoIGQ9Ik0xMyAzM2E3IDcgMCAwIDEgLjYtMTMuOTZBOSA5IDAgMCAxIDMxLjQgMjAuNSA2LjUgNi41IDAgMCAxIDMxIDMzeiIgZmlsbD0iIzhGQkJFOCIvPjwvc3ZnPg==",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IldlYXRoZXIgQmFyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2t5IiB4MT0iNiIgeTE9IjQiIHgyPSI0MiIgeTI9IjQ2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzdDQzBGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiM0QTg2RkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMkI0RkUwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwdWZmIiB4MT0iMTUiIHkxPSIyMCIgeDI9IjMzIiB5Mj0iMzIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZGRkZGIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0Q2RThGRiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjQ0IiByeD0iMTMiIGZpbGw9InVybCgjc2t5KSIvPgogIDxjaXJjbGUgY3g9IjE3LjUiIGN5PSIxNS41IiByPSI2IiBmaWxsPSIjRkZEMTY2Ii8+CiAgPGcgc3Ryb2tlPSIjRkZEMTY2IiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0xNy41IDUuOHYxLjkiLz4KICAgIDxwYXRoIGQ9Ik0xNy41IDIzLjN2MS45Ii8+CiAgICA8cGF0aCBkPSJNNy44IDE1LjVoMS45Ii8+CiAgICA8cGF0aCBkPSJNMjUuMyAxNS41aDEuOSIvPgogICAgPHBhdGggZD0iTTEwLjYgOC42bDEuNCAxLjQiLz4KICAgIDxwYXRoIGQ9Ik0yMyAyMWwxLjQgMS40Ii8+CiAgICA8cGF0aCBkPSJNMjQuNCA4LjZMMjMgMTAiLz4KICAgIDxwYXRoIGQ9Ik0xMiAyMWwtMS40IDEuNCIvPgogIDwvZz4KICA8cGF0aCBkPSJNMTggMzIuMmE2LjQgNi40IDAgMCAxIC41LTEyLjc3IDguNCA4LjQgMCAwIDEgMTYuMSAyLjU1IDUuNyA1LjcgMCAwIDEtMSAxMS4yMnoiIGZpbGw9InVybCgjcHVmZikiLz4KICA8ZyBzdHJva2U9IiM5RkM2RkYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgPHBhdGggZD0iTTE3LjIgMzUuNGwtMS41IDQiLz4KICAgIDxwYXRoIGQ9Ik0yNC4yIDM1LjRsLTEuNSA0Ii8+CiAgICA8cGF0aCBkPSJNMzEuMiAzNS40bC0xLjUgNCIvPgogIDwvZz4KPC9zdmc+",
       "author": "QianLuo-Ly",
       "homepage": "https://github.com/QianLuo-Ly/dsh-weather",
       "repository": {
@@ -50,11 +50,11 @@
       "versions": [
         {
           "version": "0.7.4",
-          "publishTimestamp": 1796694344,
+          "publishTimestamp": 1796695053,
           "source": {
             "type": "git",
             "url": "https://github.com/QianLuo-Ly/dsh-weather",
-            "commit": "d32ac1c015dd5f3e46f544944af27993971e5529"
+            "commit": "51ad8e10beef83a3ee5d5a3e52abbd6555e5ca0e"
           },
           "engines": {
             "dsh": ">=0.1.7-rc.2 <0.3.0-0"
