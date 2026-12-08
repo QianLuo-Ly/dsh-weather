@@ -107,7 +107,7 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
 
   const { location, locating, error: locationError, relocate, driftNotice } = useAutoLocation({ scope, effective })
   const feed = useWeatherFeed({ effective, location })
-  const saved = useSavedLocations({ scope, effective })
+  const saved = useSavedLocations({ scope, effective, currentLocation: location })
   const day = useDayDetail(location)
   const writer = useConfigWriter(scope)
   const data = feed.data

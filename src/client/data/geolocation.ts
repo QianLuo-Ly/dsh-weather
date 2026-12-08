@@ -312,7 +312,9 @@ function resolveLocationByBrowser(): Promise<GeoLocation> {
       (error) => {
         reject(new Error(`浏览器定位失败（${error.message}）`))
       },
-      { enableHighAccuracy: true, timeout: 5_000, maximumAge: 60_000 },
+      // maximumAge: 0 — never accept the browser's own cached fix; a launch must
+      // measure the device, not replay the last visit.
+      { enableHighAccuracy: true, timeout: 5_000, maximumAge: 0 },
     )
   })
 }

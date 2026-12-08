@@ -49,9 +49,7 @@ export function DiagnosticsSection(props: { effective: WeatherConfig; notify: No
         配置坐标：
         {effective.locationMode === 'manual'
           ? `${effective.latitude?.toFixed(3) ?? '--'}, ${effective.longitude?.toFixed(3) ?? '--'}（手动：${effective.cityName ?? '未设置'}）`
-          : effective.autoLatitude !== undefined
-            ? `${effective.autoLatitude.toFixed(3)}, ${effective.autoLongitude?.toFixed(3)}（缓存：${effective.autoCityName ?? ''}）`
-            : '自动模式（尚未定位）'}
+          : '自动模式（每次加载重新测量，不使用定位缓存）'}
       </div>
       {diag !== null ? (
         <>

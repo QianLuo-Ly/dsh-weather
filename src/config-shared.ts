@@ -59,13 +59,18 @@ export interface WeatherConfig {
   briefMorning: string
   /** Evening brief time `HH:MM` — tomorrow's outlook. */
   briefEvening: string
-  /** Cached auto-resolved location (set by the plugin, not user-editable). */
+  /**
+   * Legacy auto-location cache. The plugin no longer writes or reads these:
+   * a stored fix is last session's position, and a same-city drift never
+   * crosses the drift gate, so every launch used to start a few km off until
+   * the user re-located. Kept in the schema so old settings still validate.
+   */
   autoLatitude?: number
-  /** Cached auto-resolved location (set by the plugin, not user-editable). */
+  /** @deprecated see {@link autoLatitude}. */
   autoLongitude?: number
-  /** Cached auto-resolved display name (set by the plugin, not user-editable). */
+  /** @deprecated see {@link autoLatitude}. */
   autoCityName?: string
-  /** Cached auto-resolved source (`gps`/`ip`), so the badge stays truthful. */
+  /** @deprecated see {@link autoLatitude}. */
   autoSource?: 'gps' | 'ip'
 }
 

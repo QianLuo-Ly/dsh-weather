@@ -58,9 +58,9 @@ const TITLE_PREFIX_RE = new RegExp(`^(?:${TITLE_EMOJIS.join('|')}) \\S+ -?\\d+°
 
 /**
  * `addCurrent` refuses to save the automatic location while its name is still
- * {@link CURRENT_LOCATION_LABEL} — `persistLocation` writes that value into
- * `autoCityName` when the geocoder returns nothing, so the stored name can be
- * indistinguishable from the built-in chip. The constant lives in geolocation.ts.
+ * {@link CURRENT_LOCATION_LABEL} — the geocoder returns that sentinel when it
+ * cannot name the coordinates, so it must not become a saved city. The constant
+ * lives in geolocation.ts.
  */
 
 /** Manual-mode display name reduced to city level (`广东省广州市番禺区` → `广东省广州市`). */
@@ -71,52 +71,30 @@ function manualDisplayName(cityName: string | undefined): string {
 }
 
 /**
- * Location implied by config alone: manual coordinates, or the cached auto fix.
- * Returns null for auto mode with no usable cache (the caller then resolves a
- * fresh location); throws when manual mode has incomplete coordinates.
+ * Location implied by config alone: manual coordinates. Auto mode always
+ * resolves fresh — a stored auto fix is last session's `getCurrentPosition`,
+ * and a same-city drift is invisible to a distance gate, so showing it means
+ * every launch starts a few km off until the user re-locates by hand.
  */
-function baseLocationFrom(
-  effective: WeatherConfig,
-  bypassCache: boolean,
-): { kind: 'manual' | 'cached'; loc: GeoLocation } | null {
-  if (effective.locationMode === 'manual') {
-    if (effective.latitude === undefined || effective.longitude === undefined) {
-      throw new Error('手动模式缺少坐标，请在 设置 → 天气 中填写')
-    }
-    return {
-      kind: 'manual',
-      loc: {
-        name: manualDisplayName(effective.cityName),
-        latitude: effective.latitude,
-        longitude: effective.longitude,
-        source: 'manual',
-      },
-    }
+function manualLocationFrom(effective: WeatherConfig): GeoLocation | null {
+  if (effective.locationMode !== 'manual') return null
+  if (effective.latitude === undefined || effective.longitude === undefined) {
+    throw new Error('手动模式缺少坐标，请在 设置 → 天气 中填写')
   }
-  if (bypassCache || effective.autoLatitude === undefined || effective.autoLongitude === undefined) return null
   return {
-    kind: 'cached',
-    loc: {
-      // Preserve verbatim — may already carry a district (区) from a trusted fix.
-      name: effective.autoCityName !== undefined && effective.autoCityName !== ''
-        ? effective.autoCityName
-        : CURRENT_LOCATION_LABEL,
-      latitude: effective.autoLatitude,
-      longitude: effective.autoLongitude,
-      source: effective.autoSource ?? 'ip',
-    },
+    name: manualDisplayName(effective.cityName),
+    latitude: effective.latitude,
+    longitude: effective.longitude,
+    source: 'manual',
   }
 }
 
 /**
- * Single source for the displayed place name: config wins (manual 显示名称 /
- * auto 缓存名) because it updates instantly and is authoritative; the resolved
- * location is only a fallback until a name is persisted.
+ * Displayed place name: manual 显示名称, otherwise the place resolved for THIS
+ * page load. The old auto cache is deliberately ignored (it lags a move).
  */
 export function placeNameOf(effective: WeatherConfig, location: GeoLocation | null): string {
   if (effective.locationMode === 'manual') return manualDisplayName(effective.cityName)
-  const cachedName = effective.autoCityName
-  if (cachedName !== undefined && cachedName !== '') return cachedName
   return location?.name ?? '定位中…'
 }
 
@@ -154,40 +132,18 @@ export function useAutoLocation(options: {
   scope: ConfigForm<WeatherConfig>
   effective: WeatherConfig
 }): AutoLocationState {
-  const { scope, effective } = options
+  const { effective } = options
   const [location, setLocation] = useState<GeoLocation | null>(null)
   // Starts true so consumers show "定位中…" rather than a transient "加载失败".
   const [locating, setLocating] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [relocateTick, setRelocateTick] = useState(0)
-  const bypassCacheRef = useRef(false)
   const lastDriftProbeRef = useRef(0)
   const driftTimerRef = useRef<number | null>(null)
   const [driftNotice, setDriftNotice] = useState<string | null>(null)
   // Mirrored for the async drift path — toggling must not re-run the locate chain.
   const alertsEnabledRef = useRef(effective.alertsEnabled)
   alertsEnabledRef.current = effective.alertsEnabled
-
-  // Persist a resolved auto location as the display hint for the next page load
-  // (it keeps the chip stable instead of blank/flapping); every load and every
-  // periodic re-check still re-verifies it, so it can never outlive a move.
-  const persistLocation = useCallback((loc: GeoLocation): void => {
-    // One mutation for the whole cache: four independent writes each carried their own
-    // revision fence, so a refused coordinate write could land the name alone — a new
-    // city name displayed over the old city's weather, with no notice.
-    // Remote-composed (geocoder + province joining) and may exceed the name budget;
-    // sanitize here or stored and displayed values disagree. The "当前位置" sentinel is
-    // a UI placeholder, not a place name: clearing the field keeps the chip on the same
-    // text while leaving every later resolve able to fill in a real name.
-    const name = sanitizeText(loc.name)
-    const named = name !== undefined && name !== CURRENT_LOCATION_LABEL
-    void writeVerified(scope, [
-      ['autoLatitude', loc.latitude],
-      ['autoLongitude', loc.longitude],
-      ...(named ? [['autoCityName', name] as [string, unknown]] : []),
-      ['autoSource', loc.source],
-    ], named ? [] : ['autoCityName'])
-  }, [scope])
 
   const showDrift = useCallback((newName: string, notify: boolean): void => {
     setDriftNotice(`已切换到 ${newName}`)
@@ -210,81 +166,21 @@ export function useAutoLocation(options: {
     if (driftTimerRef.current !== null) window.clearTimeout(driftTimerRef.current)
   }, [])
 
-  /**
-   * Drift check on a cached auto fix: a fresh resolution more than
-   * AUTO_LOCATION_DRIFT_KM away means the device or network moved, so the caller
-   * adopts it. Every cached fix is re-checked, GPS included — persistence is a
-   * display hint, never the current position. The shared gate is armed before the
-   * probe and rolled back when the probe was superseded, so a double-run cannot
-   * hide drift.
-   */
-  const probeDrift = useCallback(async (
-    cached: GeoLocation,
-    isCancelled: () => boolean,
-  ): Promise<GeoLocation | null> => {
-    if (Date.now() - lastDriftProbeRef.current < DRIFT_PROBE_MIN_GAP_MS) return null
-    const previousGate = lastDriftProbeRef.current
-    lastDriftProbeRef.current = Date.now()
-    const fresh = await resolveFreshIfDrifted(cached)
-    if (isCancelled()) {
-      lastDriftProbeRef.current = previousGate
-      return null
-    }
-    return fresh
-  }, [])
-
-  // Re-resolves on mount, on location-setting changes, and on explicit relocate.
+  // Resolve on mount, on location-setting changes, and on explicit relocate.
+  // Always a fresh measurement: a stored auto fix is last session's position, and
+  // a same-city drift never crosses the 50 km gate — that stale fix is why a
+  // launch used to start a few km off until 重新定位 was clicked.
   useEffect(() => {
     if (!effective.enabled) return
-    // Consumed exactly once: leaving it set would defeat the same-place early-out
-    // and make "back to auto" skip the cached coordinates.
-    const bypassCache = bypassCacheRef.current
-    bypassCacheRef.current = false
-    // Display-metadata writes (city-name edits, name/source persisted alongside
-    // unchanged coords) re-run this effect but must not re-resolve or flash a
-    // busy state — coordinates + mode are the only real inputs.
-    const samePlace = !bypassCache
-      && location !== null
-      && (effective.locationMode === 'manual'
-        ? location.source === 'manual' && location.latitude === effective.latitude && location.longitude === effective.longitude
-        // Source matters too: manual→auto at identical coords would keep
-        // `source: 'manual'` and drop the GPS/IP badge in the popover header.
-        : location.source !== 'manual' && location.latitude === effective.autoLatitude && location.longitude === effective.autoLongitude)
-    if (samePlace) {
-      // A superseded run can leave `locating`/`error` set; returning without
-      // clearing them strands the chip on "定位中…" forever.
-      setLocating(false)
-      setError(null)
-      return
-    }
     let cancelled = false
     setLocating(true)
     setError(null)
     void (async () => {
       try {
-        const base = baseLocationFrom(effective, bypassCache)
-        let loc: GeoLocation
-        if (base === null) {
-          // No usable cache (first run or explicit re-locate): persist the result
-          // so it stops hopping across refreshes, arming the drift gate first so
-          // the persist→effect cascade cannot re-probe the stored location.
-          loc = await resolveAutoLocation()
-          if (cancelled) return
-          lastDriftProbeRef.current = Date.now()
-          persistLocation(loc)
-        } else {
-          loc = base.loc
-          if (base.kind === 'cached') {
-            const fresh = await probeDrift(base.loc, () => cancelled)
-            if (cancelled) return
-            if (fresh !== null) {
-              loc = fresh
-              persistLocation(fresh)
-              showDrift(fresh.name, alertsEnabledRef.current)
-            }
-          }
-        }
+        const loc = manualLocationFrom(effective) ?? await resolveAutoLocation()
         if (cancelled) return
+        // Keep the periodic probe from firing right on top of a fresh resolve.
+        lastDriftProbeRef.current = Date.now()
         setLocation(loc)
         setLocating(false)
       } catch (err) {
@@ -297,49 +193,27 @@ export function useAutoLocation(options: {
       cancelled = true
     }
   }, [
-    // Location-affecting inputs only: the display-metadata fields are written by
-    // this effect itself. `location` is read but not listed so the early-out sees
-    // it without re-running on every object identity.
     effective.enabled,
     effective.locationMode,
     effective.latitude,
     effective.longitude,
-    effective.autoLatitude,
-    effective.autoLongitude,
     relocateTick,
-    persistLocation,
-    showDrift,
-    probeDrift,
   ])
 
-  // Periodic location re-check (auto mode, any cached source), on the same cadence
-  // as the weather feed: a move that happens while the page stays open (device
-  // carried to another city, network re-route) is adopted so the chip and forecast
-  // follow without a reload.
+  // Periodic re-check of the SHOWN fix (auto only), on the weather refresh
+  // cadence: a move that happens while the page stays open is adopted without a
+  // reload. The reference is the in-memory location, never a stored one.
   useEffect(() => {
-    if (!effective.enabled || effective.locationMode !== 'auto') return
-    if (effective.autoLatitude === undefined || effective.autoLongitude === undefined) return
+    if (!effective.enabled || effective.locationMode !== 'auto' || location === null) return
     let cancelled = false
-    const cached = {
-      latitude: effective.autoLatitude,
-      longitude: effective.autoLongitude,
-      source: effective.autoSource ?? 'ip',
-    }
     const probe = (): void => {
       // A hidden tab must not re-resolve (three IP providers + GPS + geocode);
       // mobile browsers keep background tabs alive for hours. The shared gate
       // also keeps tab-flipping from becoming a probe storm.
       if (document.hidden || Date.now() - lastDriftProbeRef.current < DRIFT_PROBE_MIN_GAP_MS) return
-      // Arm the shared gate so an adoption here (which persists + re-runs the
-      // location effect) cannot trigger an immediate second probe there.
       lastDriftProbeRef.current = Date.now()
-      void resolveFreshIfDrifted(cached).then((fresh) => {
+      void resolveFreshIfDrifted(location).then((fresh) => {
         if (cancelled || fresh === null) return
-        persistLocation(fresh)
-        // Push it into the UI directly. The persist-only path re-runs the location
-        // effect only when the COORDINATES changed, so an adoption landing on the same
-        // ~100 m grid (an ip → gps upgrade, or a fresh 区名) would leave `location`
-        // — and with it the GPS/IP badge — showing the previous answer.
         setLocation(fresh)
         showDrift(fresh.name, alertsEnabledRef.current)
       })
@@ -357,20 +231,13 @@ export function useAutoLocation(options: {
   }, [
     effective.enabled,
     effective.locationMode,
-    effective.autoLatitude,
-    effective.autoLongitude,
-    effective.autoSource,
+    location,
     effective.refreshMinutes,
-    persistLocation,
     showDrift,
   ])
 
-  /**
-   * Force one re-resolve that ignores the cached auto location (consumed once
-   * by the location effect, whichever mode is active).
-   */
+  /** Force one fresh resolve (the effect re-runs; there is no cache to bypass). */
   const relocate = useCallback((): void => {
-    bypassCacheRef.current = true
     setRelocateTick((n) => n + 1)
   }, [])
 
@@ -570,9 +437,11 @@ export function useConfigWriter(scope: ConfigForm<WeatherConfig>): {
 export function useSavedLocations(options: {
   scope: ConfigForm<WeatherConfig>
   effective: WeatherConfig
+  /** Place the chip is showing, so 收藏当前位置 saves exactly that. */
+  currentLocation?: GeoLocation | null
   onNotice?: (text: string, kind: NoticeKind) => void
 }): SavedLocationsState {
-  const { scope, effective, onNotice } = options
+  const { scope, effective, currentLocation, onNotice } = options
   const writer = useConfigWriter(scope)
   const saved = effective.savedLocations ?? EMPTY_SAVED
   const [ownNotice, setOwnNotice] = useState<string | null>(null)
@@ -703,37 +572,51 @@ export function useSavedLocations(options: {
 
   const addCurrent = useCallback((): void => {
     if (!ensureWritable()) return
-    let place: { name: string; latitude: number; longitude: number }
     if (effective.locationMode === 'manual') {
       if (effective.latitude === undefined || effective.longitude === undefined || effective.cityName === undefined) {
         showNotice('请先填写完整的坐标与显示名称', 'err')
         return
       }
-      place = {
+      const place = {
         name: manualDisplayName(effective.cityName),
         latitude: effective.latitude,
         longitude: effective.longitude,
       }
-    } else {
-      if (effective.autoLatitude === undefined || effective.autoLongitude === undefined || effective.autoCityName === undefined) {
+      if (place.name === CURRENT_LOCATION_LABEL) {
         showNotice('地名尚未解析，请稍后再试', 'err')
         return
       }
-      place = {
-        name: manualDisplayName(effective.autoCityName),
-        latitude: effective.autoLatitude,
-        longitude: effective.autoLongitude,
-      }
-    }
-    // Test the RESOLVED name, not that the field exists: `persistLocation` stores
-    // CURRENT_LOCATION_LABEL when the geocoder is empty, so an existence check
-    // lets through a city indistinguishable from the built-in chip.
-    if (place.name === CURRENT_LOCATION_LABEL) {
-      showNotice('地名尚未解析，请稍后再试', 'err')
+      addPlace(place)
       return
     }
-    addPlace(place)
-  }, [effective, addPlace, ensureWritable, showNotice])
+    // Auto mode: save what the chip is showing. No cache is consulted, so the
+    // settings page (which has no chip) measures once for this explicit click.
+    const toPlace = (loc: GeoLocation): { name: string; latitude: number; longitude: number } | null => {
+      const name = manualDisplayName(loc.name)
+      if (name === CURRENT_LOCATION_LABEL) return null
+      return { name, latitude: loc.latitude, longitude: loc.longitude }
+    }
+    if (currentLocation !== undefined && currentLocation !== null) {
+      const place = toPlace(currentLocation)
+      if (place === null) {
+        showNotice('地名尚未解析，请稍后再试', 'err')
+        return
+      }
+      addPlace(place)
+      return
+    }
+    showNotice('正在定位…')
+    void resolveAutoLocation()
+      .then((loc) => {
+        const place = toPlace(loc)
+        if (place === null) {
+          showNotice('地名尚未解析，请稍后再试', 'err')
+          return
+        }
+        addPlace(place)
+      })
+      .catch(() => showNotice('定位失败，请稍后再试', 'err'))
+  }, [effective, currentLocation, addPlace, ensureWritable, showNotice])
 
   const remove = useCallback((id: string): void => {
     if (!ensureWritable()) return
