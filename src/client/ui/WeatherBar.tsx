@@ -397,7 +397,7 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
           aria-label="天气详情"
           tabIndex={-1}
           onKeyDown={onPopoverKeyDown}
-          className="dshw-popover"
+          className="dshw-popover dshw-sheet"
           style={{
             ...popoverStyle,
             top: anchor.top,
@@ -671,6 +671,7 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
         <div
           role="status"
           aria-live="polite"
+          className="dshw-sheet"
           style={{
             position: 'fixed',
             top: anchor.top,
@@ -679,7 +680,6 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            background: TOKEN.bg,
             color: TOKEN.fg,
             border: `1px solid ${TOKEN.accent}`,
             borderRadius: 10,
@@ -773,7 +773,6 @@ const popoverStyle: CSSProperties = {
   maxWidth: 'calc(100vw - 24px)',
   maxHeight: 'calc(100vh - 150px)',
   overflowY: 'auto',
-  background: TOKEN.bg,
   color: TOKEN.fg,
   border: `1px solid ${TOKEN.border}`,
   borderRadius: 16,

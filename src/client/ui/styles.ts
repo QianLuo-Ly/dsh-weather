@@ -24,6 +24,19 @@ const STYLE_TEXT = [
   // translate would nudge the row. A real tint, since brightness() cannot lift white.
   '.dshw-bar { transition: filter 0.15s ease, background-color 0.15s ease; }',
   '.dshw-bar:hover { filter: brightness(1.08); background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)); }',
+  // Opaque surface for anything that floats over arbitrary content (the dialog
+  // and the toast). Layer-2 alone can be see-through: the wallpaper plugin sets
+  // it to rgba(...,0.55–0.62), so the conversation showed through the panel.
+  // Paint the host's static neutral underneath (the same base the host restores
+  // for dialogs) and the themed layer on top, so the sheet is opaque in every
+  // theme while keeping the layer's tint.
+  '.dshw-sheet {',
+  '  background-color: var(--dsw-static-neutral-bluish-00, #ffffff);',
+  '  background-image: linear-gradient(var(--dsw-alias-bg-layer-2, transparent), var(--dsw-alias-bg-layer-2, transparent));',
+  '}',
+  'body[data-ds-dark-theme] .dshw-sheet {',
+  '  background-color: var(--dsw-static-neutral-bluish-950, #141518);',
+  '}',
   '.dshw-popover { animation: dshw-pop-in 0.15s ease; }',
   // ── City picker (settings page) ──────────────────────────────────────────
   // Interactive states that cannot be inline; the aria-activedescendant active row needs its own rule, not :hover.

@@ -57,6 +57,14 @@ chip 还在、点击也生效，但详情/toast 完全看不见——就是「�
 （`PLATFORM_MODULES`），不需要额外 inject 边。回归验证可在 `harness/popover.html` 上给 `#root`
 套一个 `overflow: clip` 容器，弹层应仍可见、可点。
 
+**壁纸主题会把表面令牌改成半透明（2026-12-08 修复）**：`dsh-wallpaper-bg` 把
+`--dsw-alias-bg-layer-1/2` 覆盖成 `rgba(...,0.55/0.62)`，好让壁纸透出来——于是用 `bg-layer-2`
+当背景的弹层/提示会直接透出聊天内容。宿主自己的弹窗靠 `body [role="dialog"]` 把
+`--dsw-alias-bg-base` 恢复成不透明中性色。插件侧的做法是 `.dshw-sheet`：先铺
+`--dsw-static-neutral-bluish-00/950`（不透明底板，深色 `body[data-ds-dark-theme]` 切换），再把
+`bg-layer-2` 当渐变叠上去——两层合成后不透明，又保留主题 tint。任何新的浮层都用这个类，
+不要只写 `background: TOKEN.bg`。
+
 ### 包元信息（插件列表里的名称与图标，0.2.2+）
 
 列表里的标题/描述不是取 `package.json` 的 `name`，而是宿主 `readPluginMeta` 读的包内资源
