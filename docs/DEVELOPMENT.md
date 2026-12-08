@@ -47,6 +47,16 @@ pnpm dsh plugin --profile web add D:\path\to\dsh-weather
 | 设置投影：ns = 行 id、schema = `Config`、仅 `.volatile()` 可写 | 一致 | 一致 | `dsh-settings` 仍用 `entry.options.id` + `volatileForm` |
 | **`ConfigFormSnapshot` 字段** | `mode`（含 `memory`） | **`status: 'loading' \| 'ready' \| 'unavailable'`**（另有 `value`/`base`/`user`/`revision`/`writable`） | `ui-settings/src/client/config-form-types.ts`；`WeatherSettingsSection` 的提示行已改为按 `status === 'unavailable'` 显示 |
 
+**0.2.2 还多了一条布局约束（2026-12-08 发现，0.7.3 及更早未覆盖，0.7.4 修复）**：session header 的 actions 席位现在渲染在
+`ConversationRoot` 的 `.titleCluster` 里，而该类带 `overflow: clip` 和一条 `mask-image`（见
+`dsh-client-ui-conversation` 的 `lib/client.js`）。**绝对定位的弹层会被裁在那条约 30px 高的标题行内**：
+chip 还在、点击也生效，但详情/toast 完全看不见——就是「点不开、查看不了」的症状。
+修法：`.dshw-popover` 与 chip 下方的 toast 改为 `createPortal(..., document.body)` + `position: fixed`，
+按 chip 的 `getBoundingClientRect()` 锚定，并在 `resize` 与捕获阶段的 `scroll` 上重算；
+外点关闭要同时判 `popoverRef`（弹层已在 `barRef` 之外）。`react-dom` 属于客户端模块表
+（`PLATFORM_MODULES`），不需要额外 inject 边。回归验证可在 `harness/popover.html` 上给 `#root`
+套一个 `overflow: clip` 容器，弹层应仍可见、可点。
+
 实测方法（临时 profile，不碰用户 profile；`DSH_HOME` 指到工作区便于沙箱写入）：
 
 ```sh

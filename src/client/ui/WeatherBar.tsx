@@ -4,6 +4,7 @@
  * and interaction only — data/side effects live in hooks/weather.ts; units.ts converts.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react'
+import { createPortal } from 'react-dom'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { DEFAULT_WEATHER_CONFIG, placeKey, sameConfig, sanitizeConfig, type WeatherConfig } from '../../config-shared'
 import { evaluateAlerts } from '../data/alerts'
@@ -85,6 +86,7 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
   const [config, setConfig] = useState<WeatherConfig | undefined>(() => sanitizeConfig(scope.getSnapshot().value))
   const [open, setOpen] = useState(false)
   const [pop, setPop] = useState<{ align: 'start' | 'end'; width: number } | null>(null)
+  const [anchor, setAnchor] = useState<{ left: number; right: number; top: number } | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const chipRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -133,11 +135,23 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
     const rect = barRef.current.getBoundingClientRect()
     const rightRoom = window.innerWidth - rect.right - POPOVER_EDGE_GAP
     const leftRoom = rect.left - POPOVER_EDGE_GAP
-    if (rightRoom >= leftRoom) {
-      setPop({ align: 'start', width: Math.min(POPOVER_MAX_WIDTH, Math.max(POPOVER_MIN_WIDTH, rect.width + rightRoom)) })
-    } else {
-      setPop({ align: 'end', width: Math.min(POPOVER_MAX_WIDTH, Math.max(POPOVER_MIN_WIDTH, rect.width + leftRoom)) })
-    }
+    const align: 'start' | 'end' = rightRoom >= leftRoom ? 'start' : 'end'
+    const room = align === 'start' ? rightRoom : leftRoom
+    const width = Math.min(POPOVER_MAX_WIDTH, Math.max(POPOVER_MIN_WIDTH, rect.width + room))
+    setPop((prev) => (prev !== null && prev.align === align && prev.width === width ? prev : { align, width }))
+    // Since 0.2.2 the host renders this seat inside `.titleCluster`, which carries
+    // `overflow: clip` plus a mask: an absolutely-positioned popover is cut at the
+    // header edge, so the chip looks unclickable. Anchor fixed coordinates to the
+    // chip and portal the dialog into <body> so no ancestor can clip it.
+    const left = Math.min(
+      Math.max(rect.left, POPOVER_EDGE_GAP),
+      Math.max(POPOVER_EDGE_GAP, window.innerWidth - width - POPOVER_EDGE_GAP),
+    )
+    setAnchor({
+      left,
+      right: Math.max(POPOVER_EDGE_GAP, window.innerWidth - rect.right),
+      top: rect.bottom + 8,
+    })
   }, [])
 
   const closePopover = useCallback((restoreFocus: boolean): void => {
@@ -184,9 +198,11 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event: MouseEvent): void => {
-      if (barRef.current !== null && !barRef.current.contains(event.target as Node)) {
-        closePopover(false)
-      }
+      const target = event.target as Node
+      const insideBar = barRef.current !== null && barRef.current.contains(target)
+      // The dialog lives in a portal on <body>, outside barRef.
+      const insidePopover = popoverRef.current !== null && popoverRef.current.contains(target)
+      if (!insideBar && !insidePopover) closePopover(false)
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') closePopover(true)
@@ -202,12 +218,22 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
   useEffect(() => {
     if (!open) return
     window.addEventListener('resize', measurePopover)
-    return () => window.removeEventListener('resize', measurePopover)
+    window.addEventListener('scroll', measurePopover, true)
+    return () => {
+      window.removeEventListener('resize', measurePopover)
+      window.removeEventListener('scroll', measurePopover, true)
+    }
   }, [open, measurePopover])
 
   useEffect(() => {
     if (open && popoverRef.current !== null) popoverRef.current.focus()
   }, [open])
+
+  // The toast is portalled for the same clipping reason, so its anchor must be
+  // refreshed when it appears while the dialog is closed.
+  useEffect(() => {
+    if (toast !== null && !open) measurePopover()
+  }, [toast, open, measurePopover])
 
   useEffect(() => {
     if (day.date !== null && popoverRef.current !== null) popoverRef.current.scrollTop = 0
@@ -362,7 +388,7 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
         <LiveClock />
       </button>
 
-      {open && pop !== null && (
+      {open && pop !== null && anchor !== null && createPortal(
         <div
           ref={popoverRef}
           id={popoverId}
@@ -374,8 +400,10 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
           className="dshw-popover"
           style={{
             ...popoverStyle,
+            top: anchor.top,
             width: pop.width,
-            ...(pop.align === 'start' ? { left: 0 } : { right: 0 }),
+            maxHeight: `calc(100vh - ${anchor.top + 12}px)`,
+            ...(pop.align === 'start' ? { left: anchor.left } : { right: anchor.right }),
             outline: 'none',
           }}
         >
@@ -633,19 +661,20 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
               {pendingLabel}
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Under-chip toast: drift/saved-city feedback, hidden while open. `role=status`
           so "已切换到 X" / "切换失败" is not silent to a screen reader. */}
-      {toast !== null && !open && (
+      {toast !== null && !open && anchor !== null && createPortal(
         <div
           role="status"
           aria-live="polite"
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            ...(pop?.align === 'end' ? { right: 0 } : { left: 0 }),
+            position: 'fixed',
+            top: anchor.top,
+            ...(pop?.align === 'end' ? { right: anchor.right } : { left: anchor.left }),
             zIndex: 70,
             display: 'flex',
             alignItems: 'center',
@@ -661,7 +690,8 @@ export function WeatherBar(props: WeatherBarProps): ReactElement | null {
           }}
         >
           📍 <b>{toast}</b>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
@@ -738,8 +768,7 @@ const switchChipActive: CSSProperties = {
 }
 
 const popoverStyle: CSSProperties = {
-  position: 'absolute',
-  top: 'calc(100% + 8px)',
+  position: 'fixed',
   zIndex: 60,
   maxWidth: 'calc(100vw - 24px)',
   maxHeight: 'calc(100vh - 150px)',

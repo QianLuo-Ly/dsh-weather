@@ -27,6 +27,9 @@ if (loaded.id !== pkgName) {
 const injectedRequire = (spec) => {
   if (spec === 'react') return { jsx: () => null, Fragment: 'fragment' }
   if (spec === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null, Fragment: 'fragment' }
+  // The dialog is portalled out of the clipped header row; the host exposes
+  // react-dom through the same module table, so stub it for the smoke run.
+  if (spec === 'react-dom') return { createPortal: (node) => node }
   throw new Error('unexpected runtime require in factory: ' + spec)
 }
 
